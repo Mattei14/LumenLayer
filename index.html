@@ -1,0 +1,2035 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LumenLayer — Editor de Fotos Web</title>
+  <style>
+    :root {
+      --bg-app: #0e0e12;
+      --bg-panel: #17171f;
+      --bg-card: #1f1f2a;
+      --bg-hover: #282836;
+      --border: #2c2c3a;
+      --text: #f1f1f5;
+      --text-muted: #9898aa;
+      --accent: #6366f1;
+      --accent-hover: #7577f6;
+      --danger: #ef4444;
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: var(--bg-app);
+      color: var(--text);
+      font-family: var(--font);
+      overflow: hidden;
+      font-size: 13px;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* TOPBAR */
+    .topbar {
+      height: 52px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #6366f1, #a855f7);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+    }
+
+    .divider-v {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 4px;
+    }
+
+    /* BUTTONS */
+    .btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: #3d3d52;
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-sm { padding: 5px 8px; font-size: 11px; }
+    .btn-icon { width: 32px; height: 32px; padding: 0; }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.1);
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(239, 68, 68, 0.6);
+    }
+
+    .btn.active {
+      background: rgba(99, 102, 241, 0.2);
+      border-color: var(--accent);
+      color: #c7d2fe;
+    }
+
+    /* WORKSPACE */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* LEFT TOOLBAR */
+    .toolbar {
+      width: 52px;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 0;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .tool-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tool-btn:hover { background: var(--bg-hover); color: var(--text); }
+    .tool-btn.active {
+      background: rgba(99, 102, 241, 0.2);
+      border-color: var(--accent);
+      color: #c7d2fe;
+    }
+
+    /* CANVAS AREA */
+    .stage {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+      background-color: #0b0b0f;
+      background-image: radial-gradient(#1f1f2b 1px, transparent 1px);
+      background-size: 20px 20px;
+      padding: 24px;
+    }
+
+    .canvas-shell {
+      position: relative;
+      display: none;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+      border-radius: 4px;
+      /* checkerboard para mostrar transparência */
+      background-image:
+        linear-gradient(45deg, #22222d 25%, transparent 25%),
+        linear-gradient(-45deg, #22222d 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #22222d 75%),
+        linear-gradient(-45deg, transparent 75%, #22222d 75%);
+      background-size: 18px 18px;
+      background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+      background-color: #16161e;
+    }
+
+    .canvas-shell.visible { display: block; }
+
+    #mainCanvas {
+      display: block;
+      max-width: none;
+      border-radius: 4px;
+    }
+
+    .empty-state {
+      max-width: 420px;
+      text-align: center;
+      background: var(--bg-panel);
+      border: 1px dashed #3a3a4d;
+      border-radius: 16px;
+      padding: 32px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .empty-state h2 { font-size: 18px; font-weight: 600; }
+    .empty-state p { color: var(--text-muted); line-height: 1.5; font-size: 13px; }
+    .empty-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+
+    /* RIGHT SIDEBAR */
+    .sidebar {
+      width: 290px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 11px 8px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      color: var(--text);
+      border-bottom-color: var(--accent);
+      background: rgba(99, 102, 241, 0.06);
+    }
+
+    .tab-content {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      gap: 12px;
+    }
+
+    .tab-content.active { display: flex; }
+
+    .section {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .control-val { color: var(--text); font-variant-numeric: tabular-nums; }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    input[type="number"],
+    input[type="text"],
+    select,
+    textarea {
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-family: var(--font);
+      width: 100%;
+      outline: none;
+    }
+
+    textarea { resize: vertical; min-height: 54px; }
+    input[type="color"] {
+      width: 100%;
+      height: 30px;
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+      cursor: pointer;
+    }
+
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+    .toggle-row { display: flex; gap: 6px; }
+    .toggle-btn {
+      flex: 1;
+      padding: 5px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .toggle-btn.active {
+      background: rgba(99, 102, 241, 0.22);
+      border-color: var(--accent);
+      color: #c7d2fe;
+    }
+
+    /* LAYERS LIST */
+    .layers-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .layer-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-app);
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+
+    .layer-item.active {
+      border-color: var(--accent);
+      background: rgba(99, 102, 241, 0.12);
+    }
+
+    .layer-eye, .layer-del {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .layer-eye:hover { background: var(--bg-hover); color: var(--text); }
+    .layer-eye.hidden-layer { opacity: 0.35; }
+    .layer-del:hover:not(:disabled) { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .layer-del:disabled { opacity: 0.25; cursor: not-allowed; }
+
+    .layer-info { flex: 1; min-width: 0; }
+    .layer-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .layer-meta { font-size: 10px; color: var(--text-muted); }
+
+    /* STATUS BAR */
+    .statusbar {
+      height: 26px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+    }
+
+    .modal-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: 36px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #232331;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 820px) {
+      .workspace { flex-direction: column; }
+      .toolbar { width: 100%; height: 46px; flex-direction: row; border-right: none; border-bottom: 1px solid var(--border); justify-content: center; }
+      .sidebar { width: 100%; height: 42vh; border-left: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+            <polyline points="2 17 12 22 22 17"/>
+            <polyline points="2 12 12 17 22 12"/>
+          </svg>
+        </div>
+        <span>LumenLayer</span>
+      </div>
+
+      <div class="top-actions">
+        <input type="file" id="fileInput" accept="image/*" hidden />
+        <button class="btn" id="btnOpen">Abrir imagem</button>
+        <button class="btn btn-icon" id="btnUndo" title="Desfazer (Ctrl+Z)" disabled>↶</button>
+        <button class="btn btn-icon" id="btnRedo" title="Refazer (Ctrl+Y)" disabled>↷</button>
+        <div class="divider-v"></div>
+        <button class="btn btn-icon" id="btnZoomOut" title="Diminuir Zoom">−</button>
+        <span id="zoomLabel" style="min-width: 42px; text-align: center; font-size: 11px; color: var(--text-muted);">100%</span>
+        <button class="btn btn-icon" id="btnZoomIn" title="Aumentar Zoom">+</button>
+        <button class="btn btn-sm" id="btnCompare" title="Comparar original vs editado">Comparar</button>
+        <div class="divider-v"></div>
+        <button class="btn btn-primary" id="btnExport">Exportar</button>
+      </div>
+    </header>
+
+    <!-- WORKSPACE -->
+    <div class="workspace">
+      <!-- TOOLBAR -->
+      <nav class="toolbar" aria-label="Ferramentas">
+        <button class="tool-btn active" data-tool="select" title="Selecionar / Mover texto (V)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+        </button>
+        <button class="tool-btn" data-tool="brush" title="Pincel (B)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+        </button>
+        <button class="tool-btn" data-tool="eraser" title="Borracha (E) - Apagar fundo manualmente">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16c-.6-.6-.6-1.5 0-2.1L13.1 3.8c.6-.6 1.5-.6 2.1 0l5 5c.6.6.6 1.5 0 2.1L11 20"/><path d="M6 11l7 7"/></svg>
+        </button>
+        <button class="tool-btn" data-tool="text" title="Adicionar Texto">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+        </button>
+        <button class="tool-btn" data-tool="rect" title="Adicionar Sobreposição de Cor">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+        </button>
+        <button class="tool-btn" data-tool="eyedropper" title="Conta-gotas para Apagar Fundo (I)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 22l1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="M15 6l3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4z"/></svg>
+        </button>
+      </nav>
+
+      <!-- STAGE -->
+      <main class="stage" id="stage">
+        <div class="empty-state" id="emptyState">
+          <div class="brand-badge" style="width: 44px; height: 44px; border-radius: 12px;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <polyline points="21 15 16 10 5 21"/>
+            </svg>
+          </div>
+          <h2>Abra uma imagem para editar</h2>
+          <p>Tudo roda 100% no seu navegador. Suas fotos não são enviadas para nenhum servidor.</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" id="btnOpenEmpty">Abrir arquivo</button>
+            <button class="btn" id="btnSample">Imagem de exemplo</button>
+            <button class="btn" id="btnBlank">Tela em branco</button>
+          </div>
+        </div>
+
+        <div class="canvas-shell" id="canvasShell">
+          <canvas id="mainCanvas"></canvas>
+        </div>
+      </main>
+
+      <!-- RIGHT SIDEBAR -->
+      <aside class="sidebar">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="adjust">Ajustes</button>
+          <button class="tab-btn" data-tab="layers">Camadas</button>
+        </div>
+
+        <!-- ABA AJUSTES -->
+        <div class="tab-content active" id="tab-adjust">
+          <div class="section">
+            <div class="section-header">
+              <span>Luz e Cor</span>
+              <button class="btn btn-sm" id="btnResetAdj">Resetar</button>
+            </div>
+
+            <div class="control-row">
+              <div class="control-label"><span>Brilho</span><span class="control-val" id="val-brightness">100%</span></div>
+              <input type="range" id="adj-brightness" min="0" max="200" value="100" />
+            </div>
+            <div class="control-row">
+              <div class="control-label"><span>Contraste</span><span class="control-val" id="val-contrast">100%</span></div>
+              <input type="range" id="adj-contrast" min="0" max="200" value="100" />
+            </div>
+            <div class="control-row">
+              <div class="control-label"><span>Saturação</span><span class="control-val" id="val-saturate">100%</span></div>
+              <input type="range" id="adj-saturate" min="0" max="200" value="100" />
+            </div>
+            <div class="control-row">
+              <div class="control-label"><span>Preto e Branco</span><span class="control-val" id="val-grayscale">0%</span></div>
+              <input type="range" id="adj-grayscale" min="0" max="100" value="0" />
+            </div>
+            <div class="control-row">
+              <div class="control-label"><span>Sépia</span><span class="control-val" id="val-sepia">0%</span></div>
+              <input type="range" id="adj-sepia" min="0" max="100" value="0" />
+            </div>
+            <div class="control-row">
+              <div class="control-label"><span>Desfoque</span><span class="control-val" id="val-blur">0px</span></div>
+              <input type="range" id="adj-blur" min="0" max="20" value="0" />
+            </div>
+            <div class="control-row">
+              <div class="control-label"><span>Matiz</span><span class="control-val" id="val-hue">0°</span></div>
+              <input type="range" id="adj-hue" min="-180" max="180" value="0" />
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-header"><span>Transformações</span></div>
+            <div class="grid-3">
+              <button class="btn btn-sm" id="btnRotate">Girar 90°</button>
+              <button class="btn btn-sm" id="btnFlipH">Espelhar H</button>
+              <button class="btn btn-sm" id="btnFlipV">Espelhar V</button>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-header">
+              <span>Apagar Fundo</span>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btnRemoveBgAI" style="width: 100%; background: linear-gradient(135deg, #6366f1, #a855f7); border: none;">
+              ✨ Remover Fundo com IA (Pessoas/Objetos)
+            </button>
+            <div id="aiStatus" style="display: none; font-size: 10px; color: #c7d2fe; background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.3); padding: 6px 8px; border-radius: 6px; text-align: center;">
+              Carregando modelo de IA...
+            </div>
+            <div class="grid-2">
+              <button class="btn btn-sm" id="btnInvertCutout">Inverter recorte</button>
+              <button class="btn btn-sm" id="btnRestoreBg">Restaurar tudo</button>
+            </div>
+            <div style="height: 1px; background: var(--border); margin: 2px 0;"></div>
+            <div class="grid-2">
+              <button class="btn btn-sm" id="btnMoveCutout">Mover recorte</button>
+              <button class="btn btn-primary btn-sm" id="btnAddImageOverlay">+ Outra imagem</button>
+            </div>
+            <div style="height: 1px; background: var(--border); margin: 2px 0;"></div>
+            <div class="control-row">
+              <div class="control-label"><span>Tamanho da borracha</span><span class="control-val" id="val-eraserSize">30px</span></div>
+              <input type="range" id="eraserSize" min="4" max="150" value="30" />
+            </div>
+            <button class="btn btn-sm" id="btnEraserTool" style="width: 100%;">🧹 Borracha manual (apagar com mouse)</button>
+            <input type="file" id="overlayImageInput" accept="image/*" hidden />
+            <p style="font-size: 10px; color: var(--text-muted); line-height: 1.4;">
+              Dica: clique em <strong>Borracha manual</strong> para apagar qualquer parte da imagem arrastando o mouse.
+            </p>
+          </div>
+        </div>
+
+        <!-- ABA CAMADAS -->
+        <div class="tab-content" id="tab-layers">
+          <div class="section">
+            <div class="section-header"><span>Nova Camada</span></div>
+            <div class="grid-3">
+              <button class="btn btn-sm" id="btnAddText">+ Texto</button>
+              <button class="btn btn-sm" id="btnAddBrush">+ Pincel</button>
+              <button class="btn btn-sm" id="btnAddRect">+ Cor</button>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-header">
+              <span>Propriedades</span>
+              <button class="btn btn-sm btn-danger" id="btnDeleteLayer">Excluir</button>
+            </div>
+
+            <div class="control-row">
+              <div class="control-label"><span>Opacidade</span><span class="control-val" id="val-layerOpacity">100%</span></div>
+              <input type="range" id="layerOpacity" min="0" max="100" value="100" />
+            </div>
+
+            <!-- Texto -->
+            <div id="textProps" style="display: none; flex-direction: column; gap: 8px;">
+              <div class="control-row">
+                <label class="control-label">Texto (múltiplas linhas)</label>
+                <textarea id="textValue" placeholder="Digite qualquer texto...">LumenLayer</textarea>
+              </div>
+              <div class="grid-2">
+                <div class="control-row">
+                  <label class="control-label">Tamanho (px)</label>
+                  <input type="number" id="textSize" min="10" max="300" value="56" />
+                </div>
+                <div class="control-row">
+                  <label class="control-label">Cor</label>
+                  <input type="color" id="textColor" value="#ffffff" />
+                </div>
+              </div>
+              <div class="toggle-row">
+                <button class="toggle-btn active" id="btnTextBold"><b>B</b> Negrito</button>
+                <button class="toggle-btn" id="btnTextItalic"><i>I</i> Itálico</button>
+              </div>
+              <div class="toggle-row">
+                <button class="toggle-btn" data-align="left">Esq</button>
+                <button class="toggle-btn active" data-align="center">Centro</button>
+                <button class="toggle-btn" data-align="right">Dir</button>
+              </div>
+              <div class="grid-2">
+                <div class="control-row">
+                  <label class="control-label">Posição X</label>
+                  <input type="number" id="textX" value="500" />
+                </div>
+                <div class="control-row">
+                  <label class="control-label">Posição Y</label>
+                  <input type="number" id="textY" value="325" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Pincel -->
+            <div id="brushProps" style="display: none; flex-direction: column; gap: 8px;">
+              <div class="toggle-row">
+                <button class="toggle-btn active" id="btnBrushFree">Livre</button>
+                <button class="toggle-btn" id="btnBrushLine">Linha reta</button>
+              </div>
+              <div class="grid-2">
+                <div class="control-row">
+                  <label class="control-label">Cor</label>
+                  <input type="color" id="brushColor" value="#6366f1" />
+                </div>
+                <div class="control-row">
+                  <label class="control-label">Espessura</label>
+                  <input type="number" id="brushSize" min="1" max="100" value="8" />
+                </div>
+              </div>
+              <div class="control-row">
+                <label class="control-label">Cores rápidas</label>
+                <div id="brushSwatches" style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" class="btn-icon" data-swatch="#6366f1" style="width:22px;height:22px;border-radius:50%;background:#6366f1;border:1px solid var(--border);cursor:pointer;"></button>
+                  <button type="button" class="btn-icon" data-swatch="#ef4444" style="width:22px;height:22px;border-radius:50%;background:#ef4444;border:1px solid var(--border);cursor:pointer;"></button>
+                  <button type="button" class="btn-icon" data-swatch="#22c55e" style="width:22px;height:22px;border-radius:50%;background:#22c55e;border:1px solid var(--border);cursor:pointer;"></button>
+                  <button type="button" class="btn-icon" data-swatch="#facc15" style="width:22px;height:22px;border-radius:50%;background:#facc15;border:1px solid var(--border);cursor:pointer;"></button>
+                  <button type="button" class="btn-icon" data-swatch="#06b6d4" style="width:22px;height:22px;border-radius:50%;background:#06b6d4;border:1px solid var(--border);cursor:pointer;"></button>
+                  <button type="button" class="btn-icon" data-swatch="#ffffff" style="width:22px;height:22px;border-radius:50%;background:#ffffff;border:1px solid var(--border);cursor:pointer;"></button>
+                  <button type="button" class="btn-icon" data-swatch="#000000" style="width:22px;height:22px;border-radius:50%;background:#000000;border:1px solid var(--border);cursor:pointer;"></button>
+                </div>
+              </div>
+              <p style="font-size: 10px; color: var(--text-muted); line-height: 1.4;">
+                Dica: segure <strong>Shift</strong> para traçar linha reta mesmo no modo livre.
+              </p>
+            </div>
+
+            <!-- Sobreposição -->
+            <div id="rectProps" style="display: none; flex-direction: column; gap: 8px;">
+              <div class="control-row">
+                <label class="control-label">Cor da sobreposição</label>
+                <input type="color" id="rectColor" value="#6366f1" />
+              </div>
+            </div>
+
+            <!-- Imagem (mover / redimensionar / ordem) -->
+            <div id="imageProps" style="display: none; flex-direction: column; gap: 8px;">
+              <div class="control-row">
+                <div class="control-label"><span>Escala</span><span class="control-val" id="val-imgScale">100%</span></div>
+                <input type="range" id="imgScale" min="10" max="300" value="100" />
+              </div>
+              <div class="grid-2">
+                <div class="control-row">
+                  <label class="control-label">Posição X</label>
+                  <input type="number" id="imgX" value="0" />
+                </div>
+                <div class="control-row">
+                  <label class="control-label">Posição Y</label>
+                  <input type="number" id="imgY" value="0" />
+                </div>
+              </div>
+              <div class="grid-2">
+                <button class="btn btn-sm" id="btnImgSendBack">Enviar p/ trás</button>
+                <button class="btn btn-sm" id="btnImgBringFront">Trazer p/ frente</button>
+              </div>
+              <button class="btn btn-sm" id="btnImgCenter">Centralizar / Resetar posição</button>
+            </div>
+          </div>
+
+          <div class="section" style="flex: 1;">
+            <div class="section-header">
+              <span>Pilha de Camadas</span>
+              <button class="btn btn-sm btn-danger" id="btnClearLayers">Limpar todas</button>
+            </div>
+            <div class="layers-list" id="layersList"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- STATUSBAR -->
+    <footer class="statusbar">
+      <span id="statusTool">Ferramenta: Selecionar</span>
+      <span id="statusDims">Nenhuma imagem</span>
+    </footer>
+  </div>
+
+  <!-- MODAL EXPORTAR -->
+  <div class="modal-backdrop" id="exportModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span>Exportar Imagem</span>
+        <button class="btn btn-icon btn-sm" id="btnCloseExport">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="control-row">
+          <label class="control-label">Formato</label>
+          <select id="exportFormat">
+            <option value="image/png">PNG (sem perda, com transparência)</option>
+            <option value="image/jpeg">JPEG (menor tamanho)</option>
+            <option value="image/webp">WebP (moderno, com transparência)</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <div class="control-label"><span>Qualidade</span><span class="control-val" id="val-exportQuality">92%</span></div>
+          <input type="range" id="exportQuality" min="10" max="100" value="92" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelExport">Cancelar</button>
+        <button class="btn btn-primary" id="btnDownload">Baixar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIRMAR LIMPAR CAMADAS -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal" style="max-width: 360px;">
+      <div class="modal-header">
+        <span>Apagar todas as camadas?</span>
+        <button class="btn btn-icon btn-sm" id="btnCloseConfirm">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 13px; color: var(--text-muted); line-height: 1.5;">
+          Isso removerá todas as camadas extras (texto, pincel e sobreposição de cor), mantendo apenas a imagem base. Você pode usar <strong>Desfazer (Ctrl+Z)</strong>.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelConfirm">Cancelar</button>
+        <button class="btn btn-danger" id="btnDoClearLayers" style="background: var(--danger); border-color: var(--danger); color: #fff;">Apagar todas</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      const DEFAULT_ADJUSTMENTS = {
+        brightness: 100,
+        contrast: 100,
+        saturate: 100,
+        grayscale: 0,
+        sepia: 0,
+        blur: 0,
+        hue: 0
+      };
+
+      const state = {
+        hasImage: false,
+        width: 1000,
+        height: 650,
+        zoom: 1,
+        tool: 'select',
+        compareOriginal: false,
+        rotation: 0,
+        flipH: false,
+        flipV: false,
+        adjustments: { ...DEFAULT_ADJUSTMENTS },
+        layers: [],
+        activeLayerId: null,
+        brushColor: '#6366f1',
+        brushSize: 8,
+        brushMode: 'free', // 'free' | 'line'
+        eraserSize: 30,
+        history: [],
+        historyIndex: -1
+      };
+
+      const mainCanvas = document.getElementById('mainCanvas');
+      const ctx = mainCanvas.getContext('2d');
+      const canvasShell = document.getElementById('canvasShell');
+      const emptyState = document.getElementById('emptyState');
+      const fileInput = document.getElementById('fileInput');
+      const layersList = document.getElementById('layersList');
+      const statusTool = document.getElementById('statusTool');
+      const statusDims = document.getElementById('statusDims');
+      const zoomLabel = document.getElementById('zoomLabel');
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      const uid = () => Math.random().toString(36).slice(2, 10);
+      const getActiveLayer = () => state.layers.find(l => l.id === state.activeLayerId) || null;
+
+      function switchTab(name) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === `tab-${name}`));
+      }
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      function setTool(tool) {
+        state.tool = tool;
+        document.querySelectorAll('.tool-btn[data-tool]').forEach(b => {
+          b.classList.toggle('active', b.dataset.tool === tool);
+        });
+        const names = { select: 'Selecionar', brush: 'Pincel', eraser: 'Borracha', text: 'Texto', rect: 'Sobreposição', eyedropper: 'Conta-gotas' };
+        statusTool.textContent = `Ferramenta: ${names[tool] || tool}`;
+        mainCanvas.style.cursor = (tool === 'brush' || tool === 'eraser') ? 'crosshair' : (tool === 'eyedropper' ? 'copy' : (tool === 'select' ? 'move' : 'default'));
+        const btnEr = document.getElementById('btnEraserTool');
+        if (btnEr) btnEr.classList.toggle('active', tool === 'eraser');
+      }
+
+      document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = btn.dataset.tool;
+          if (t === 'text') { addTextLayer(); return; }
+          if (t === 'rect') { addRectLayer(); return; }
+          if (t === 'brush') {
+            setTool('brush');
+            if (!state.hasImage) return;
+            const active = getActiveLayer();
+            if (!active || active.type !== 'brush') addBrushLayer();
+            return;
+          }
+          setTool(t);
+        });
+      });
+
+      // HISTÓRICO
+      function snapshotState() {
+        return {
+          width: state.width,
+          height: state.height,
+          rotation: state.rotation,
+          flipH: state.flipH,
+          flipV: state.flipV,
+          adjustments: { ...state.adjustments },
+          activeLayerId: state.activeLayerId,
+          layers: state.layers.map(l => {
+            const copy = { ...l };
+            if (l.type === 'brush' && l.canvas) {
+              const c = document.createElement('canvas');
+              c.width = l.canvas.width;
+              c.height = l.canvas.height;
+              c.getContext('2d').drawImage(l.canvas, 0, 0);
+              copy.canvas = c;
+            }
+            if (l.type === 'image' && l.processedCanvas) {
+              const c = document.createElement('canvas');
+              c.width = l.processedCanvas.width;
+              c.height = l.processedCanvas.height;
+              c.getContext('2d').drawImage(l.processedCanvas, 0, 0);
+              copy.processedCanvas = c;
+            }
+            return copy;
+          })
+        };
+      }
+
+      function restoreSnapshot(snap) {
+        state.width = snap.width;
+        state.height = snap.height;
+        state.rotation = snap.rotation;
+        state.flipH = snap.flipH;
+        state.flipV = snap.flipV;
+        state.adjustments = { ...snap.adjustments };
+        state.activeLayerId = snap.activeLayerId;
+        state.layers = snap.layers.map(l => {
+          const copy = { ...l };
+          if (l.type === 'brush' && l.canvas) {
+            const c = document.createElement('canvas');
+            c.width = l.canvas.width;
+            c.height = l.canvas.height;
+            c.getContext('2d').drawImage(l.canvas, 0, 0);
+            copy.canvas = c;
+          }
+          if (l.type === 'image' && l.processedCanvas) {
+            const c = document.createElement('canvas');
+            c.width = l.processedCanvas.width;
+            c.height = l.processedCanvas.height;
+            c.getContext('2d').drawImage(l.processedCanvas, 0, 0);
+            copy.processedCanvas = c;
+          }
+          return copy;
+        });
+        syncAdjustmentsUI();
+        renderLayersUI();
+        render();
+      }
+
+      function updateHistoryButtons() {
+        document.getElementById('btnUndo').disabled = state.historyIndex <= 0;
+        document.getElementById('btnRedo').disabled = state.historyIndex >= state.history.length - 1;
+      }
+
+      function pushHistory() {
+        state.history = state.history.slice(0, state.historyIndex + 1);
+        state.history.push(snapshotState());
+        if (state.history.length > 30) state.history.shift();
+        state.historyIndex = state.history.length - 1;
+        updateHistoryButtons();
+      }
+
+      document.getElementById('btnUndo').onclick = () => {
+        if (state.historyIndex <= 0) return;
+        state.historyIndex--;
+        restoreSnapshot(state.history[state.historyIndex]);
+        updateHistoryButtons();
+        showToast('Desfeito');
+      };
+
+      document.getElementById('btnRedo').onclick = () => {
+        if (state.historyIndex >= state.history.length - 1) return;
+        state.historyIndex++;
+        restoreSnapshot(state.history[state.historyIndex]);
+        updateHistoryButtons();
+        showToast('Refeito');
+      };
+
+      // RENDERIZAÇÃO
+      function getFilterString() {
+        const a = state.adjustments;
+        return `brightness(${a.brightness}%) contrast(${a.contrast}%) saturate(${a.saturate}%) grayscale(${a.grayscale}%) sepia(${a.sepia}%) blur(${a.blur}px) hue-rotate(${a.hue}deg)`;
+      }
+
+      function render() {
+        if (!state.hasImage) return;
+        const rot90 = state.rotation === 90 || state.rotation === 270;
+        const outW = rot90 ? state.height : state.width;
+        const outH = rot90 ? state.width : state.height;
+
+        mainCanvas.width = outW;
+        mainCanvas.height = outH;
+        mainCanvas.style.width = `${Math.round(outW * state.zoom)}px`;
+        mainCanvas.style.height = `${Math.round(outH * state.zoom)}px`;
+        statusDims.textContent = `${outW} × ${outH}px`;
+        zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+
+        ctx.clearRect(0, 0, outW, outH);
+        ctx.save();
+        ctx.translate(outW / 2, outH / 2);
+        ctx.rotate((state.rotation * Math.PI) / 180);
+        ctx.scale(state.flipH ? -1 : 1, state.flipV ? -1 : 1);
+        ctx.translate(-state.width / 2, -state.height / 2);
+
+        if (state.compareOriginal) {
+          const base = state.layers.find(l => l.type === 'image');
+          if (base) {
+            if (base.image) ctx.drawImage(base.image, 0, 0, state.width, state.height);
+            else {
+              ctx.fillStyle = base.bgColor || '#ffffff';
+              ctx.fillRect(0, 0, state.width, state.height);
+            }
+          }
+          ctx.restore();
+          return;
+        }
+
+        const filterStr = getFilterString();
+
+        for (const layer of state.layers) {
+          if (!layer.visible) continue;
+          ctx.save();
+          ctx.globalAlpha = layer.opacity;
+          if (layer.type === 'image') {
+            ctx.filter = filterStr;
+            const ox = layer.x || 0;
+            const oy = layer.y || 0;
+            const sc = layer.scale || 1;
+            const drawW = (layer.naturalW || state.width) * sc;
+            const drawH = (layer.naturalH || state.height) * sc;
+            if (layer.processedCanvas) {
+              ctx.drawImage(layer.processedCanvas, ox, oy, drawW, drawH);
+            } else if (layer.image) {
+              ctx.drawImage(layer.image, ox, oy, drawW, drawH);
+            } else {
+              ctx.fillStyle = layer.bgColor || '#ffffff';
+              ctx.fillRect(ox, oy, drawW, drawH);
+            }
+          } else if (layer.type === 'rect') {
+            ctx.fillStyle = layer.color || '#6366f1';
+            ctx.fillRect(0, 0, state.width, state.height);
+          } else if (layer.type === 'brush' && layer.canvas) {
+            ctx.drawImage(layer.canvas, 0, 0);
+          } else if (layer.type === 'text') {
+            const weight = layer.bold !== false ? '700' : '400';
+            const style = layer.italic ? 'italic ' : '';
+            const fontSize = layer.fontSize || 48;
+            ctx.font = `${style}${weight} ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+            ctx.fillStyle = layer.color || '#ffffff';
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = layer.align || 'center';
+            ctx.shadowColor = 'rgba(0,0,0,0.45)';
+            ctx.shadowBlur = 8;
+            const lines = (layer.text || '').split('\n');
+            const lineHeight = fontSize * 1.2;
+            const startY = layer.y - ((lines.length - 1) * lineHeight) / 2;
+            lines.forEach((line, idx) => ctx.fillText(line, layer.x, startY + idx * lineHeight));
+          }
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      // INICIALIZAÇÃO DE IMAGEM
+      function initDocument(imgEl, width, height, bgColor = '#ffffff') {
+        state.hasImage = true;
+        state.width = width;
+        state.height = height;
+        state.rotation = 0;
+        state.flipH = false;
+        state.flipV = false;
+        state.adjustments = { ...DEFAULT_ADJUSTMENTS };
+        state.compareOriginal = false;
+
+        const baseLayer = {
+          id: uid(),
+          name: imgEl ? 'Imagem Base' : 'Fundo Branco',
+          type: 'image',
+          visible: true,
+          opacity: 1,
+          image: imgEl,
+          processedCanvas: null,
+          bgColor,
+          x: 0,
+          y: 0,
+          scale: 1,
+          naturalW: width,
+          naturalH: height
+        };
+
+        state.layers = [baseLayer];
+        state.activeLayerId = baseLayer.id;
+        state.history = [];
+        state.historyIndex = -1;
+
+        const stage = document.getElementById('stage');
+        const fitW = (stage.clientWidth - 60) / width;
+        const fitH = (stage.clientHeight - 60) / height;
+        state.zoom = Math.max(0.1, Math.min(1, Math.min(fitW, fitH) || 1));
+
+        emptyState.style.display = 'none';
+        canvasShell.classList.add('visible');
+
+        syncAdjustmentsUI();
+        renderLayersUI();
+        render();
+        pushHistory();
+      }
+
+      function openFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            initDocument(img, img.naturalWidth, img.naturalHeight);
+            showToast('Imagem carregada');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      document.getElementById('btnOpen').onclick = () => fileInput.click();
+      document.getElementById('btnOpenEmpty').onclick = () => fileInput.click();
+      fileInput.addEventListener('change', e => openFile(e.target.files[0]));
+
+      document.getElementById('btnBlank').onclick = () => {
+        initDocument(null, 1000, 650, '#ffffff');
+        showToast('Tela em branco criada');
+      };
+
+      document.getElementById('btnSample').onclick = () => {
+        const c = document.createElement('canvas');
+        c.width = 1000;
+        c.height = 650;
+        const g = c.getContext('2d');
+        const grad = g.createLinearGradient(0, 0, 1000, 650);
+        grad.addColorStop(0, '#1e1b4b');
+        grad.addColorStop(0.5, '#4f46e5');
+        grad.addColorStop(1, '#ec4899');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 1000, 650);
+        g.fillStyle = 'rgba(255,255,255,0.16)';
+        g.beginPath(); g.arc(280, 220, 140, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(760, 460, 180, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fff';
+        g.font = 'bold 48px sans-serif';
+        g.textAlign = 'center';
+        g.fillText('LumenLayer', 500, 310);
+        g.font = '22px sans-serif';
+        g.fillStyle = 'rgba(255,255,255,0.85)';
+        g.fillText('Imagem de exemplo — edite ajustes, texto e camadas', 500, 360);
+        const img = new Image();
+        img.onload = () => initDocument(img, 1000, 650);
+        img.src = c.toDataURL('image/png');
+      };
+
+      // ZOOM E COMPARAR
+      document.getElementById('btnZoomIn').onclick = () => {
+        if (!state.hasImage) return;
+        state.zoom = Math.min(4, +(state.zoom + 0.15).toFixed(2));
+        render();
+      };
+      document.getElementById('btnZoomOut').onclick = () => {
+        if (!state.hasImage) return;
+        state.zoom = Math.max(0.1, +(state.zoom - 0.15).toFixed(2));
+        render();
+      };
+      const btnCompare = document.getElementById('btnCompare');
+      btnCompare.onclick = () => {
+        if (!state.hasImage) return;
+        state.compareOriginal = !state.compareOriginal;
+        btnCompare.classList.toggle('active', state.compareOriginal);
+        render();
+        showToast(state.compareOriginal ? 'Visualizando original' : 'Visualizando editado');
+      };
+
+      // AJUSTES
+      const adjKeys = [
+        ['brightness', '%'],
+        ['contrast', '%'],
+        ['saturate', '%'],
+        ['grayscale', '%'],
+        ['sepia', '%'],
+        ['blur', 'px'],
+        ['hue', '°']
+      ];
+
+      function syncAdjustmentsUI() {
+        for (const [k, unit] of adjKeys) {
+          document.getElementById(`adj-${k}`).value = state.adjustments[k];
+          document.getElementById(`val-${k}`).textContent = `${state.adjustments[k]}${unit}`;
+        }
+      }
+
+      for (const [k, unit] of adjKeys) {
+        const el = document.getElementById(`adj-${k}`);
+        el.addEventListener('input', e => {
+          state.adjustments[k] = Number(e.target.value);
+          document.getElementById(`val-${k}`).textContent = `${e.target.value}${unit}`;
+          render();
+        });
+        el.addEventListener('change', () => { if (state.hasImage) pushHistory(); });
+      }
+
+      document.getElementById('btnResetAdj').onclick = () => {
+        if (!state.hasImage) return;
+        state.adjustments = { ...DEFAULT_ADJUSTMENTS };
+        syncAdjustmentsUI();
+        render();
+        pushHistory();
+        showToast('Ajustes resetados');
+      };
+
+      document.getElementById('btnRotate').onclick = () => {
+        if (!state.hasImage) return;
+        state.rotation = (state.rotation + 90) % 360;
+        render();
+        pushHistory();
+      };
+      document.getElementById('btnFlipH').onclick = () => {
+        if (!state.hasImage) return;
+        state.flipH = !state.flipH;
+        render();
+        pushHistory();
+      };
+      document.getElementById('btnFlipV').onclick = () => {
+        if (!state.hasImage) return;
+        state.flipV = !state.flipV;
+        render();
+        pushHistory();
+      };
+
+      // CAMADAS
+      function addTextLayer() {
+        if (!state.hasImage) return;
+        const layer = {
+          id: uid(),
+          name: 'Texto ' + (state.layers.filter(l => l.type === 'text').length + 1),
+          type: 'text',
+          visible: true,
+          opacity: 1,
+          text: 'LumenLayer',
+          fontSize: 56,
+          color: '#ffffff',
+          bold: true,
+          italic: false,
+          align: 'center',
+          x: Math.round(state.width / 2),
+          y: Math.round(state.height / 2)
+        };
+        state.layers.push(layer);
+        state.activeLayerId = layer.id;
+        switchTab('layers');
+        renderLayersUI();
+        render();
+        pushHistory();
+        const tv = document.getElementById('textValue');
+        tv.focus();
+        tv.select();
+        showToast('Camada de texto adicionada');
+      }
+
+      function addBrushLayer() {
+        if (!state.hasImage) return;
+        const c = document.createElement('canvas');
+        c.width = state.width;
+        c.height = state.height;
+        const layer = {
+          id: uid(),
+          name: 'Pincel ' + (state.layers.filter(l => l.type === 'brush').length + 1),
+          type: 'brush',
+          visible: true,
+          opacity: 1,
+          canvas: c
+        };
+        state.layers.push(layer);
+        state.activeLayerId = layer.id;
+        setTool('brush');
+        switchTab('layers');
+        renderLayersUI();
+        pushHistory();
+        showToast('Camada de pincel adicionada');
+      }
+
+      function addRectLayer() {
+        if (!state.hasImage) return;
+        const layer = {
+          id: uid(),
+          name: 'Cor ' + (state.layers.filter(l => l.type === 'rect').length + 1),
+          type: 'rect',
+          visible: true,
+          opacity: 0.3,
+          color: '#6366f1'
+        };
+        state.layers.push(layer);
+        state.activeLayerId = layer.id;
+        switchTab('layers');
+        renderLayersUI();
+        render();
+        pushHistory();
+        showToast('Camada de cor adicionada');
+      }
+
+      document.getElementById('btnAddText').onclick = addTextLayer;
+      document.getElementById('btnAddBrush').onclick = addBrushLayer;
+      document.getElementById('btnAddRect').onclick = addRectLayer;
+
+      function renderLayersUI() {
+        layersList.innerHTML = '';
+        for (let i = state.layers.length - 1; i >= 0; i--) {
+          const layer = state.layers[i];
+          const item = document.createElement('div');
+          item.className = 'layer-item' + (layer.id === state.activeLayerId ? ' active' : '');
+          item.onclick = () => {
+            state.activeLayerId = layer.id;
+            renderLayersUI();
+          };
+
+          const eye = document.createElement('button');
+          eye.className = 'layer-eye' + (layer.visible ? '' : ' hidden-layer');
+          eye.textContent = layer.visible ? '👁' : '🙈';
+          eye.title = 'Mostrar / ocultar';
+          eye.onclick = e => {
+            e.stopPropagation();
+            layer.visible = !layer.visible;
+            renderLayersUI();
+            render();
+            pushHistory();
+          };
+
+          const info = document.createElement('div');
+          info.className = 'layer-info';
+          const name = document.createElement('div');
+          name.className = 'layer-name';
+          name.textContent = layer.name;
+          const meta = document.createElement('div');
+          meta.className = 'layer-meta';
+          meta.textContent = `${layer.type.toUpperCase()} • ${Math.round(layer.opacity * 100)}%`;
+          info.appendChild(name);
+          info.appendChild(meta);
+
+          const delBtn = document.createElement('button');
+          delBtn.className = 'layer-del';
+          delBtn.textContent = '🗑';
+          delBtn.title = layer.type === 'image' && state.layers.filter(l => l.type === 'image').length <= 1
+            ? 'A imagem base não pode ser excluída'
+            : 'Excluir esta camada';
+          delBtn.disabled = layer.type === 'image' && state.layers.filter(l => l.type === 'image').length <= 1;
+          delBtn.onclick = e => {
+            e.stopPropagation();
+            if (delBtn.disabled) return;
+            state.layers = state.layers.filter(l => l.id !== layer.id);
+            if (state.activeLayerId === layer.id) {
+              state.activeLayerId = state.layers[state.layers.length - 1]?.id || null;
+            }
+            renderLayersUI();
+            render();
+            pushHistory();
+            showToast('Camada excluída');
+          };
+
+          item.appendChild(eye);
+          item.appendChild(info);
+          item.appendChild(delBtn);
+          layersList.appendChild(item);
+        }
+
+        const active = getActiveLayer();
+        const opInput = document.getElementById('layerOpacity');
+        const opVal = document.getElementById('val-layerOpacity');
+        const btnDel = document.getElementById('btnDeleteLayer');
+        const textProps = document.getElementById('textProps');
+        const brushProps = document.getElementById('brushProps');
+        const rectProps = document.getElementById('rectProps');
+        const imageProps = document.getElementById('imageProps');
+
+        textProps.style.display = 'none';
+        brushProps.style.display = 'none';
+        rectProps.style.display = 'none';
+        imageProps.style.display = 'none';
+
+        if (!active) {
+          opInput.disabled = true;
+          btnDel.disabled = true;
+          return;
+        }
+
+        opInput.disabled = false;
+        opInput.value = Math.round(active.opacity * 100);
+        opVal.textContent = `${Math.round(active.opacity * 100)}%`;
+        btnDel.disabled = active.type === 'image' && state.layers.filter(l => l.type === 'image').length <= 1;
+
+        if (active.type === 'text') {
+          textProps.style.display = 'flex';
+          document.getElementById('textValue').value = active.text;
+          document.getElementById('textSize').value = active.fontSize;
+          document.getElementById('textColor').value = active.color;
+          document.getElementById('textX').value = Math.round(active.x);
+          document.getElementById('textY').value = Math.round(active.y);
+          document.getElementById('btnTextBold').classList.toggle('active', active.bold !== false);
+          document.getElementById('btnTextItalic').classList.toggle('active', !!active.italic);
+          document.querySelectorAll('[data-align]').forEach(b => {
+            b.classList.toggle('active', b.dataset.align === (active.align || 'center'));
+          });
+        } else if (active.type === 'brush') {
+          brushProps.style.display = 'flex';
+        } else if (active.type === 'rect') {
+          rectProps.style.display = 'flex';
+          document.getElementById('rectColor').value = active.color;
+        } else if (active.type === 'image') {
+          imageProps.style.display = 'flex';
+          const scPct = Math.round((active.scale || 1) * 100);
+          document.getElementById('imgScale').value = scPct;
+          document.getElementById('val-imgScale').textContent = `${scPct}%`;
+          document.getElementById('imgX').value = Math.round(active.x || 0);
+          document.getElementById('imgY').value = Math.round(active.y || 0);
+        }
+      }
+
+      document.getElementById('layerOpacity').addEventListener('input', e => {
+        const active = getActiveLayer();
+        if (!active) return;
+        active.opacity = Number(e.target.value) / 100;
+        document.getElementById('val-layerOpacity').textContent = `${e.target.value}%`;
+        render();
+      });
+      document.getElementById('layerOpacity').addEventListener('change', () => { if (state.hasImage) pushHistory(); });
+
+      document.getElementById('btnDeleteLayer').onclick = () => {
+        const active = getActiveLayer();
+        if (!active || active.type === 'image') return;
+        state.layers = state.layers.filter(l => l.id !== active.id);
+        state.activeLayerId = state.layers[state.layers.length - 1]?.id || null;
+        renderLayersUI();
+        render();
+        pushHistory();
+        showToast('Camada excluída');
+      };
+
+      // TEXTO PROPS
+      document.getElementById('textValue').addEventListener('input', e => {
+        const active = getActiveLayer();
+        if (active && active.type === 'text') { active.text = e.target.value; render(); }
+      });
+      document.getElementById('textSize').addEventListener('input', e => {
+        const active = getActiveLayer();
+        if (active && active.type === 'text') { active.fontSize = Math.max(10, Number(e.target.value) || 48); render(); }
+      });
+      document.getElementById('textColor').addEventListener('input', e => {
+        const active = getActiveLayer();
+        if (active && active.type === 'text') { active.color = e.target.value; render(); }
+      });
+      document.getElementById('textX').addEventListener('input', e => {
+        const active = getActiveLayer();
+        if (active && active.type === 'text') { active.x = parseFloat(e.target.value || 0); render(); }
+      });
+      document.getElementById('textY').addEventListener('input', e => {
+        const active = getActiveLayer();
+        if (active && active.type === 'text') { active.y = parseFloat(e.target.value || 0); render(); }
+      });
+      document.getElementById('btnTextBold').onclick = () => {
+        const active = getActiveLayer();
+        if (active && active.type === 'text') {
+          active.bold = active.bold === false;
+          renderLayersUI();
+          render();
+          pushHistory();
+        }
+      };
+      document.getElementById('btnTextItalic').onclick = () => {
+        const active = getActiveLayer();
+        if (active && active.type === 'text') {
+          active.italic = !active.italic;
+          renderLayersUI();
+          render();
+          pushHistory();
+        }
+      };
+      document.querySelectorAll('[data-align]').forEach(btn => {
+        btn.onclick = () => {
+          const active = getActiveLayer();
+          if (active && active.type === 'text') {
+            active.align = btn.dataset.align;
+            renderLayersUI();
+            render();
+            pushHistory();
+          }
+        };
+      });
+
+      document.getElementById('brushColor').addEventListener('input', e => { state.brushColor = e.target.value; });
+      document.getElementById('brushSize').addEventListener('input', e => { state.brushSize = Math.max(1, Number(e.target.value) || 8); });
+      document.getElementById('btnBrushFree').onclick = () => {
+        state.brushMode = 'free';
+        document.getElementById('btnBrushFree').classList.add('active');
+        document.getElementById('btnBrushLine').classList.remove('active');
+        showToast('Pincel: modo livre');
+      };
+      document.getElementById('btnBrushLine').onclick = () => {
+        state.brushMode = 'line';
+        document.getElementById('btnBrushLine').classList.add('active');
+        document.getElementById('btnBrushFree').classList.remove('active');
+        showToast('Pincel: modo linha reta');
+      };
+      document.querySelectorAll('#brushSwatches [data-swatch]').forEach(sw => {
+        sw.onclick = () => {
+          const hex = sw.dataset.swatch;
+          state.brushColor = hex;
+          document.getElementById('brushColor').value = hex;
+          showToast(`Cor do pincel: ${hex.toUpperCase()}`);
+        };
+      });
+      document.getElementById('rectColor').addEventListener('input', e => {
+        const active = getActiveLayer();
+        if (active && active.type === 'rect') { active.color = e.target.value; render(); }
+      });
+
+      // PROPRIEDADES DA IMAGEM (Mover / Escala / Ordem / Adicionar outra imagem)
+      document.getElementById('imgScale').addEventListener('input', e => {
+        const active = getActiveLayer();
+        if (active && active.type === 'image') {
+          active.scale = Number(e.target.value) / 100;
+          document.getElementById('val-imgScale').textContent = `${e.target.value}%`;
+          render();
+        }
+      });
+      document.getElementById('imgScale').addEventListener('change', () => { if (state.hasImage) pushHistory(); });
+      document.getElementById('imgX').addEventListener('input', e => {
+        const active = getActiveLayer();
+        if (active && active.type === 'image') { active.x = parseFloat(e.target.value || 0); render(); }
+      });
+      document.getElementById('imgY').addEventListener('input', e => {
+        const active = getActiveLayer();
+        if (active && active.type === 'image') { active.y = parseFloat(e.target.value || 0); render(); }
+      });
+      document.getElementById('btnImgSendBack').onclick = () => {
+        const active = getActiveLayer();
+        if (!active) return;
+        const idx = state.layers.findIndex(l => l.id === active.id);
+        if (idx > 0) {
+          state.layers.splice(idx, 1);
+          state.layers.unshift(active);
+          renderLayersUI();
+          render();
+          pushHistory();
+          showToast('Imagem enviada para trás');
+        }
+      };
+      document.getElementById('btnImgBringFront').onclick = () => {
+        const active = getActiveLayer();
+        if (!active) return;
+        const idx = state.layers.findIndex(l => l.id === active.id);
+        if (idx >= 0 && idx < state.layers.length - 1) {
+          state.layers.splice(idx, 1);
+          state.layers.push(active);
+          renderLayersUI();
+          render();
+          pushHistory();
+          showToast('Imagem trazida para frente');
+        }
+      };
+      document.getElementById('btnImgCenter').onclick = () => {
+        const active = getActiveLayer();
+        if (!active || active.type !== 'image') return;
+        active.scale = 1;
+        active.x = 0;
+        active.y = 0;
+        renderLayersUI();
+        render();
+        pushHistory();
+        showToast('Posição resetada');
+      };
+
+      // Botão rápido "Mover recorte" (seleciona a imagem sem fundo e ativa a ferramenta Mover)
+      document.getElementById('btnMoveCutout').onclick = () => {
+        if (!state.hasImage) { showToast('Abra uma imagem primeiro'); return; }
+        const cutout = state.layers.find(l => l.type === 'image' && l.processedCanvas) || state.layers.find(l => l.type === 'image');
+        if (cutout) {
+          state.activeLayerId = cutout.id;
+          setTool('select');
+          switchTab('layers');
+          renderLayersUI();
+          showToast('Arraste a imagem no canvas para mover!');
+        }
+      };
+
+      // Controle e botão da Borracha manual
+      document.getElementById('eraserSize').addEventListener('input', e => {
+        state.eraserSize = Number(e.target.value);
+        document.getElementById('val-eraserSize').textContent = `${e.target.value}px`;
+      });
+      document.getElementById('btnEraserTool').onclick = () => {
+        if (!state.hasImage) { showToast('Abra uma imagem primeiro'); return; }
+        const target = getActiveLayer()?.type === 'image'
+          ? getActiveLayer()
+          : (state.layers.find(l => l.type === 'image' && l.processedCanvas) || state.layers.find(l => l.type === 'image'));
+        if (target) state.activeLayerId = target.id;
+        setTool(state.tool === 'eraser' ? 'select' : 'eraser');
+        showToast(state.tool === 'eraser' ? 'Borracha ativada — arraste na imagem para apagar' : 'Borracha desativada');
+      };
+      overlayImageInput.addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            const fitScale = Math.min(state.width / img.naturalWidth, state.height / img.naturalHeight, 1);
+            const newLayer = {
+              id: uid(),
+              name: 'Imagem ' + (state.layers.filter(l => l.type === 'image').length + 1),
+              type: 'image',
+              visible: true,
+              opacity: 1,
+              image: img,
+              processedCanvas: null,
+              x: Math.round((state.width - img.naturalWidth * fitScale) / 2),
+              y: Math.round((state.height - img.naturalHeight * fitScale) / 2),
+              scale: fitScale,
+              naturalW: img.naturalWidth,
+              naturalH: img.naturalHeight
+            };
+            // Coloca atrás da imagem sem fundo se existir uma recortada
+            const hasCutout = state.layers.some(l => l.type === 'image' && l.processedCanvas);
+            if (hasCutout) state.layers.unshift(newLayer);
+            else state.layers.push(newLayer);
+            state.activeLayerId = newLayer.id;
+            setTool('select');
+            switchTab('layers');
+            renderLayersUI();
+            render();
+            pushHistory();
+            showToast(hasCutout ? 'Imagem adicionada atrás do recorte!' : 'Nova imagem adicionada!');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      // INTERAÇÃO NO CANVAS (Pincel, Linha Reta, Arrastar Texto/Imagem, Borracha)
+      // Botão para inverter o recorte atual usando a imagem original
+      document.getElementById('btnInvertCutout').onclick = () => {
+        if (!state.hasImage) return;
+        const base = state.layers.find(l => l.type === 'image');
+        if (!base) return;
+        if (!base.processedCanvas) {
+          showToast('Remova o fundo primeiro');
+          return;
+        }
+        const w = state.width;
+        const h = state.height;
+
+        const origCanvas = document.createElement('canvas');
+        origCanvas.width = w;
+        origCanvas.height = h;
+        const origCtx = origCanvas.getContext('2d');
+        if (base.image) origCtx.drawImage(base.image, 0, 0, w, h);
+        else { origCtx.fillStyle = base.bgColor || '#ffffff'; origCtx.fillRect(0, 0, w, h); }
+        const origData = origCtx.getImageData(0, 0, w, h);
+
+        const curCtx = base.processedCanvas.getContext('2d');
+        const curData = curCtx.getImageData(0, 0, w, h);
+
+        for (let i = 0; i < origData.data.length; i += 4) {
+          origData.data[i + 3] = 255 - curData.data[i + 3];
+        }
+
+        origCtx.putImageData(origData, 0, 0);
+        base.processedCanvas = origCanvas;
+        render();
+        pushHistory();
+        showToast('Recorte invertido (fundo ↔ objeto)');
+      };
+
+      document.getElementById('btnRestoreBg').onclick = () => {
+        if (!state.hasImage) return;
+        const base = state.layers.find(l => l.type === 'image');
+        if (!base || !base.processedCanvas) { showToast('Imagem já está original'); return; }
+        base.processedCanvas = null;
+        render();
+        pushHistory();
+        showToast('Imagem original restaurada');
+      };
+
+      // REMOVEDOR DE FUNDO COM IA (MediaPipe Selfie / Object Segmentation via CDN)
+      let mpSegmentationPromise = null;
+      function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+          if (document.querySelector(`script[src="${src}"]`)) return resolve();
+          const s = document.createElement('script');
+          s.src = src;
+          s.crossOrigin = 'anonymous';
+          s.onload = resolve;
+          s.onerror = () => reject(new Error('Falha ao carregar ' + src));
+          document.head.appendChild(s);
+        });
+      }
+
+      async function getAISegmenter() {
+        if (mpSegmentationPromise) return mpSegmentationPromise;
+        mpSegmentationPromise = (async () => {
+          await loadScriptOnce('https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js');
+          if (!window.SelfieSegmentation) throw new Error('SelfieSegmentation indisponível');
+          const seg = new window.SelfieSegmentation({
+            locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+          });
+          seg.setOptions({ modelSelection: 1 }); // 1 = paisagem / corpo inteiro mais preciso
+          await seg.initialize();
+          return seg;
+        })();
+        return mpSegmentationPromise;
+      }
+
+      document.getElementById('btnRemoveBgAI').onclick = async () => {
+        if (!state.hasImage) { showToast('Abra uma imagem primeiro'); return; }
+        const base = state.layers.find(l => l.type === 'image');
+        if (!base || !base.image) { showToast('Use uma foto para o modo IA'); return; }
+
+        const aiBtn = document.getElementById('btnRemoveBgAI');
+        const aiStatus = document.getElementById('aiStatus');
+        aiBtn.disabled = true;
+        aiStatus.style.display = 'block';
+        aiStatus.textContent = 'Carregando modelo de IA (1ª vez leva alguns segundos)...';
+
+        try {
+          const seg = await getAISegmenter();
+          aiStatus.textContent = 'Recortando pessoa/objeto com IA...';
+
+          const w = state.width;
+          const h = state.height;
+          const srcCanvas = document.createElement('canvas');
+          srcCanvas.width = w;
+          srcCanvas.height = h;
+          srcCanvas.getContext('2d').drawImage(base.image, 0, 0, w, h);
+
+          const results = await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('Tempo esgotado na IA')), 20000);
+            seg.onResults(res => {
+              clearTimeout(timer);
+              resolve(res);
+            });
+            seg.send({ image: srcCanvas }).catch(err => {
+              clearTimeout(timer);
+              reject(err);
+            });
+          });
+
+          const out = document.createElement('canvas');
+          out.width = w;
+          out.height = h;
+          const octx = out.getContext('2d');
+          // Desenha a máscara da IA e aplica source-in na imagem original
+          octx.drawImage(results.segmentationMask, 0, 0, w, h);
+          octx.globalCompositeOperation = 'source-in';
+          octx.drawImage(srcCanvas, 0, 0, w, h);
+          octx.globalCompositeOperation = 'source-over';
+
+          base.processedCanvas = out;
+          render();
+          pushHistory();
+          showToast('Fundo removido com IA ✨');
+        } catch (err) {
+          console.error(err);
+          showToast('Erro na IA — tente o modo por cor');
+        } finally {
+          aiBtn.disabled = false;
+          aiStatus.style.display = 'none';
+        }
+      };
+
+      let isPointerDown = false;
+      let lastPt = null;
+      let lineStartPt = null;
+      let brushBackupCanvas = null;
+
+      function getCanvasCoords(e) {
+        const rect = mainCanvas.getBoundingClientRect();
+        const scaleX = mainCanvas.width / rect.width;
+        const scaleY = mainCanvas.height / rect.height;
+        return {
+          x: (e.clientX - rect.left) * scaleX,
+          y: (e.clientY - rect.top) * scaleY
+        };
+      }
+
+      mainCanvas.addEventListener('pointerdown', e => {
+        if (!state.hasImage) return;
+        const pt = getCanvasCoords(e);
+        if (state.tool === 'eyedropper') {
+          const px = ctx.getImageData(Math.floor(pt.x), Math.floor(pt.y), 1, 1).data;
+          const hex = '#' + [px[0], px[1], px[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+          document.getElementById('bgRemoveColor').value = hex;
+          setTool('select');
+          showToast(`Cor selecionada: ${hex.toUpperCase()}`);
+          return;
+        }
+        const active = getActiveLayer();
+        if (state.tool === 'eraser') {
+          const target = (active && active.type === 'image')
+            ? active
+            : state.layers.find(l => l.type === 'image');
+          if (!target) return;
+          if (!target.processedCanvas) {
+            const c = document.createElement('canvas');
+            c.width = target.naturalW || state.width;
+            c.height = target.naturalH || state.height;
+            const cctx = c.getContext('2d');
+            if (target.image) cctx.drawImage(target.image, 0, 0, c.width, c.height);
+            else {
+              cctx.fillStyle = target.bgColor || '#ffffff';
+              cctx.fillRect(0, 0, c.width, c.height);
+            }
+            target.processedCanvas = c;
+          }
+          state.activeLayerId = target.id;
+          isPointerDown = true;
+          lastPt = pt;
+          mainCanvas.setPointerCapture(e.pointerId);
+
+          const sc = target.scale || 1;
+          const lx = (pt.x - (target.x || 0)) / sc;
+          const ly = (pt.y - (target.y || 0)) / sc;
+          const ectx = target.processedCanvas.getContext('2d');
+          ectx.save();
+          ectx.globalCompositeOperation = 'destination-out';
+          ectx.fillStyle = '#000';
+          ectx.beginPath();
+          ectx.arc(lx, ly, (state.eraserSize / 2) / sc, 0, Math.PI * 2);
+          ectx.fill();
+          ectx.restore();
+          render();
+          return;
+        }
+        if (state.tool === 'brush' && active && active.type === 'brush' && active.canvas) {
+          isPointerDown = true;
+          lastPt = pt;
+          lineStartPt = pt;
+          brushBackupCanvas = document.createElement('canvas');
+          brushBackupCanvas.width = active.canvas.width;
+          brushBackupCanvas.height = active.canvas.height;
+          brushBackupCanvas.getContext('2d').drawImage(active.canvas, 0, 0);
+          mainCanvas.setPointerCapture(e.pointerId);
+        } else if (state.tool === 'select') {
+          // Hit-test inteligente: seleciona a imagem/texto que você clicou (de cima para baixo)
+          let picked = null;
+          for (let i = state.layers.length - 1; i >= 0; i--) {
+            const l = state.layers[i];
+            if (!l.visible) continue;
+            if (l.type === 'image') {
+              const ox = l.x || 0;
+              const oy = l.y || 0;
+              const sc = l.scale || 1;
+              const drawW = (l.naturalW || state.width) * sc;
+              const drawH = (l.naturalH || state.height) * sc;
+              if (pt.x >= ox && pt.x <= ox + drawW && pt.y >= oy && pt.y <= oy + drawH) {
+                // Se tiver recorte (processedCanvas), ignora pixels transparentes
+                if (l.processedCanvas) {
+                  const lx = Math.floor((pt.x - ox) / sc);
+                  const ly = Math.floor((pt.y - oy) / sc);
+                  if (lx >= 0 && ly >= 0 && lx < l.processedCanvas.width && ly < l.processedCanvas.height) {
+                    const alpha = l.processedCanvas.getContext('2d').getImageData(lx, ly, 1, 1).data[3];
+                    if (alpha > 15) { picked = l; break; }
+                  }
+                } else {
+                  picked = l;
+                  break;
+                }
+              }
+            } else if (l.type === 'text') {
+              const halfW = Math.max(80, (l.text || '').length * (l.fontSize || 48) * 0.3);
+              const halfH = (l.fontSize || 48) * 0.8;
+              if (Math.abs(pt.x - l.x) <= halfW && Math.abs(pt.y - l.y) <= halfH) {
+                picked = l;
+                break;
+              }
+            }
+          }
+
+          const target = picked || active;
+          if (target && (target.type === 'text' || target.type === 'image')) {
+            if (state.activeLayerId !== target.id) {
+              state.activeLayerId = target.id;
+              renderLayersUI();
+            }
+            isPointerDown = true;
+            lastPt = pt;
+            mainCanvas.setPointerCapture(e.pointerId);
+          }
+        }
+      });
+
+      mainCanvas.addEventListener('pointermove', e => {
+        if (!isPointerDown || !state.hasImage) return;
+        const active = getActiveLayer();
+        if (!active) return;
+        const pt = getCanvasCoords(e);
+        if (state.tool === 'eraser' && active.type === 'image' && active.processedCanvas) {
+          const sc = active.scale || 1;
+          const ox = active.x || 0;
+          const oy = active.y || 0;
+          const ectx = active.processedCanvas.getContext('2d');
+          ectx.save();
+          ectx.globalCompositeOperation = 'destination-out';
+          ectx.strokeStyle = '#000';
+          ectx.lineWidth = state.eraserSize / sc;
+          ectx.lineCap = 'round';
+          ectx.lineJoin = 'round';
+          ectx.beginPath();
+          ectx.moveTo((lastPt.x - ox) / sc, (lastPt.y - oy) / sc);
+          ectx.lineTo((pt.x - ox) / sc, (pt.y - oy) / sc);
+          ectx.stroke();
+          ectx.restore();
+          lastPt = pt;
+          render();
+        } else if (state.tool === 'brush' && active.type === 'brush' && active.canvas) {
+          const bctx = active.canvas.getContext('2d');
+          bctx.strokeStyle = state.brushColor;
+          bctx.lineWidth = state.brushSize;
+          bctx.lineCap = 'round';
+          bctx.lineJoin = 'round';
+          const isLine = state.brushMode === 'line' || e.shiftKey;
+          if (isLine && brushBackupCanvas && lineStartPt) {
+            bctx.clearRect(0, 0, active.canvas.width, active.canvas.height);
+            bctx.drawImage(brushBackupCanvas, 0, 0);
+            bctx.beginPath();
+            bctx.moveTo(lineStartPt.x, lineStartPt.y);
+            bctx.lineTo(pt.x, pt.y);
+            bctx.stroke();
+          } else {
+            bctx.beginPath();
+            bctx.moveTo(lastPt.x, lastPt.y);
+            bctx.lineTo(pt.x, pt.y);
+            bctx.stroke();
+            lastPt = pt;
+          }
+          render();
+        } else if (state.tool === 'select' && active.type === 'text') {
+          active.x += pt.x - lastPt.x;
+          active.y += pt.y - lastPt.y;
+          lastPt = pt;
+          document.getElementById('textX').value = Math.round(active.x);
+          document.getElementById('textY').value = Math.round(active.y);
+          render();
+        } else if (state.tool === 'select' && active.type === 'image') {
+          active.x = (active.x || 0) + (pt.x - lastPt.x);
+          active.y = (active.y || 0) + (pt.y - lastPt.y);
+          lastPt = pt;
+          document.getElementById('imgX').value = Math.round(active.x);
+          document.getElementById('imgY').value = Math.round(active.y);
+          render();
+        }
+      });
+
+      mainCanvas.addEventListener('pointerup', e => {
+        if (!isPointerDown) return;
+        isPointerDown = false;
+        lineStartPt = null;
+        brushBackupCanvas = null;
+        try { mainCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+        pushHistory();
+      });
+    })();
+  </script>
+</body>
+</html>
